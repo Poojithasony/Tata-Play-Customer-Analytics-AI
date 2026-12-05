@@ -1,0 +1,3 @@
+chunk_size,overlap,total_chunks,top3_hits,answerable_questions,grounded_exact_fact_matches
+400,60,14,12,12,12
+200,30,30,11,12,10
