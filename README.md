@@ -2,14 +2,55 @@
 
 ## Project Overview
 
-This project focuses on customer analytics, churn prediction, customer segmentation, revenue prediction and LLM-powered applications using Tata Play subscriber and customer-support data.
+This project presents an end-to-end customer analytics and artificial intelligence solution using Tata Play subscriber and customer-support data. It combines data preparation, SQL analysis, machine learning, customer segmentation, revenue prediction and LLM-powered applications to explore how data-driven techniques can support customer understanding and retention decision-making.
 
-The project is divided into four main parts:
+The project is organised into four main parts:
 
 - **Part A:** Data Preparation, Cleaning and SQL Analysis
 - **Part B:** Churn Prediction and Model Development
 - **Part C:** Customer Segmentation and Revenue Prediction
 - **Part D:** LLM Applications and Retention Copilot
+
+## Reproduce
+
+### Requirements
+
+- Python 3
+- Dependencies listed in `requirements.txt`
+- A Python environment capable of running the project scripts and notebooks
+
+### Environment Setup
+
+Create a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+Activate it on Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+Install the required dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+### Project Execution
+
+The project is organised into four parts:
+
+1. **Part A:** Data preparation, cleaning and SQL analysis.
+2. **Part B:** Churn prediction and model development.
+3. **Part C:** Customer segmentation and revenue prediction.
+4. **Part D:** LLM applications and retention copilot.
+
+The execution of individual scripts and notebooks should follow their dependencies and the project folder structure.
+
+The LLM client uses the offline mock API by default. Optional live API mode can be configured through environment variables. API credentials should be stored securely and must not be committed to the repository.
 
 ---
 
@@ -96,7 +137,7 @@ Key findings:
 
 ## 6. Conclusion
 
-The data preparation process produced clean subscriber and recharge datasets and a structured SQLite database. SQL analysis provided an initial understanding of subscriber activity, recharge performance and revenue patterns. These datasets were subsequently used for predictive modelling and customer segmentation.
+The data preparation process produced cleaned subscriber and recharge datasets and a structured SQLite database. SQL analysis provided an initial understanding of subscriber activity, recharge performance and revenue patterns. These datasets were subsequently used for predictive modelling and customer segmentation.
 
 ---
 
@@ -114,7 +155,7 @@ The target variable was `churned`.
 |---|---:|
 | Churned | 514 |
 | Non-churned | 1,886 |
-| Total | 2,400 |
+| **Total** | **2,400** |
 
 The churn rate was 21.42%.
 
@@ -163,7 +204,7 @@ The dataset was divided using stratified sampling.
 | Training | 1,440 |
 | Validation | 480 |
 | Testing | 480 |
-| Total | 2,400 |
+| **Total** | **2,400** |
 
 The preprocessing pipeline used:
 
@@ -253,7 +294,7 @@ Part C focused on identifying customer segments using clustering techniques and 
 K-Means clustering was evaluated using cluster counts ranging from K=2 to K=8.
 
 | Number of clusters | Inertia | Silhouette score |
-|---|---:|---:|
+|---:|---:|---:|
 | 2 | 3,728.219 | 0.420 |
 | 3 | 2,812.958 | 0.346 |
 | 4 | 2,193.933 | 0.340 |
@@ -304,7 +345,7 @@ The dataset contained 1,886 eligible subscribers and was divided into:
 |---|---:|
 | Training | 1,508 |
 | Testing | 378 |
-| Total | 1,886 |
+| **Total** | **1,886** |
 
 Linear Regression, Ridge Regression and Lasso Regression were evaluated.
 
@@ -332,7 +373,7 @@ The churn prediction probabilities and predicted recharge values were combined t
 
 The priority selection identified 12 actual churned subscribers among the 15 selected records, exceeding the requirement of at least nine.
 
-The output was saved as:
+The output files were saved as:
 
 - `outputs/retention_priority.csv`
 - `outputs/segments.csv`
@@ -350,7 +391,7 @@ The segmentation analysis identified four distinct subscriber groups with differ
 
 ### Implementation
 
-Created `llm_client.py` to communicate with the offline mock LLM API.
+Created `llm_client.py` in the project root directory to communicate with the offline mock LLM API.
 
 The client:
 
@@ -416,7 +457,7 @@ Thirteen labelled examples from `few_shot_examples.csv` were used for the few-sh
 Three prompting strategies were evaluated:
 
 - **Weak prompt:** Used a simple instruction: "TICKET CLASSIFIER. Classify the ticket."
-- **Strong zero-shot prompt:** Defined the classifier's role, task, four permitted categories, and output constraints. The model was instructed to return only the category label.
+- **Strong zero-shot prompt:** Defined the classifier's role, task, four permitted categories and output constraints. The model was instructed to return only the category label.
 - **Few-shot prompt:** Used the strong zero-shot instructions together with 13 labelled ticket examples in the required Ticket/Label format.
 
 Each experiment started with `mock_llm.reset()` to ensure reproducible API rate-limit behaviour.
@@ -445,9 +486,9 @@ The few-shot classifier incorrectly classified four tickets:
 | T0110 | signal | cancellation |
 | T0136 | signal | cancellation |
 
-The errors involved multiple intents, overlapping keywords, and negation. For example, T0110 and T0136 contained the phrase "I do not want to cancel", but the mock classifier detected the word "cancel" and assigned the cancellation category.
+The errors involved multiple intents, overlapping keywords and negation. For example, T0110 and T0136 contained the phrase "I do not want to cancel", but the mock classifier detected the word "cancel" and assigned the cancellation category.
 
-**Suggested improvement:** Classification could be improved by introducing intent prioritisation, understanding negation, and using contextual rules to distinguish the customer's main request from secondary issues.
+**Suggested improvement:** Classification could be improved by introducing intent prioritisation, understanding negation and using contextual rules to distinguish the customer's main request from secondary issues.
 
 ### 6. Chain-of-Thought Prompting
 
@@ -476,7 +517,7 @@ The experiment demonstrated that prompt design and labelled examples can substan
 
 Pydantic was used to extract structured information from customer-support tickets and validate the generated outputs against a predefined schema.
 
-The extraction process included handling invalid JSON responses, schema validation errors, and API rate limits.
+The extraction process included handling invalid JSON responses, schema validation errors and API rate limits.
 
 ### Extraction Results
 
@@ -566,7 +607,7 @@ The RAG pipeline connected policy documents with an LLM-based question-answering
 
 ## Task 4(d) – Grounded vs. Ungrounded Answer Evaluation
 
-The RAG pipeline was evaluated using 16 policy questions, consisting of 12 answerable questions and 4 unanswerable questions.
+The RAG pipeline was evaluated using 16 policy questions, consisting of 12 answerable questions and four unanswerable questions.
 
 ### Retrieval Results
 
@@ -580,7 +621,7 @@ The RAG pipeline was evaluated using 16 policy questions, consisting of 12 answe
 ### Grounded Answer Results
 
 - All 12 answerable questions returned answers containing the expected policy facts.
-- All 4 unanswerable questions returned the predefined fallback response: `I don't have enough information to answer that.`
+- All four unanswerable questions returned the predefined fallback response: `I don't have enough information to answer that.`
 - A similarity threshold of 0.32 was used to reject questions with insufficient retrieval similarity.
 
 ### Ungrounded Answer Results
@@ -713,6 +754,32 @@ The retention copilot successfully generated 15 subscriber-specific retention br
 
 The project combined data preparation, SQL analysis, machine learning, customer segmentation, revenue prediction and LLM-based applications.
 
-Part A established a cleaned and structured database for analysis. Part B developed a churn prediction model to identify subscribers with a higher likelihood of leaving. Part C used customer segmentation and revenue prediction to understand subscriber behaviour and prioritise retention opportunities. Part D explored reliable LLM communication, prompt engineering, structured extraction, retrieval-augmented generation and personalised retention recommendations.
+Part A established cleaned datasets and a structured database for analysis. Part B developed a churn prediction model to identify subscribers with a higher likelihood of leaving. Part C used customer segmentation and revenue prediction to understand subscriber behaviour and prioritise retention opportunities. Part D explored reliable LLM communication, prompt engineering, structured extraction, retrieval-augmented generation and personalised retention recommendations.
 
 Together, these components demonstrate how data analytics, predictive modelling and LLM-based systems can support customer understanding and retention decision-making.
+
+---
+
+# Limitations and Next Steps
+
+## Limitations
+
+- **Churn model validation:** The model was evaluated using the available dataset. Its performance should be further assessed using new subscriber data.
+- **Limited RAG evaluation:** The RAG pipeline was evaluated using 16 policy questions. A larger and more diverse evaluation set would provide a broader assessment of retrieval and answer quality.
+- **Mock LLM environment:** The offline mock LLM supports controlled testing but does not establish the performance of a live LLM API in a production environment.
+- **Offer-history availability:** The available database did not contain sufficient offer-history information to automatically verify 180-day offer eligibility.
+- **Manual approval:** Retention recommendations require manual eligibility verification and final approval from the retention desk.
+
+## Next Steps
+
+- Validate the churn prediction model using additional subscriber data.
+- Expand RAG evaluation using a larger set of policy questions, including ambiguous and unanswerable queries.
+- Evaluate the LLM applications using a live API in a controlled environment.
+- Integrate offer-history data to improve automated retention-offer eligibility checks.
+- Evaluate the effectiveness of retention recommendations using actual campaign outcomes.
+
+ # Author Details
+ **Author:** Poojitha Kore  
+**Programme:** MSc Data Science, AI & Digital Business  
+**Institution:** GISMA University of Applied Sciences  
+**Project:** Tata Play – Customer Analytics and AI Capstone Project
