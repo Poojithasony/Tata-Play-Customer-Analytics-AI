@@ -140,16 +140,35 @@ Key findings:
 The data preparation process produced cleaned subscriber and recharge datasets and a structured SQLite database. SQL analysis provided an initial understanding of subscriber activity, recharge performance and revenue patterns. These datasets were subsequently used for predictive modelling and customer segmentation.
 
 ---
-
 # Part B – Churn Prediction and Model Development
 
-## 1. Objective
+## 1. Objective and Business Problem Framing
 
-The objective of Part B was to develop machine learning models to predict subscriber churn using historical subscriber and recharge information.
+The objective of Part B was to develop a machine learning model that identifies subscribers at risk of churn using historical subscriber and recharge information. The purpose is to help the Tata Play retention team prioritise subscribers for proactive retention activities.
+
+The prediction uses information available up to 31 March 2026 to predict subscriber churn in April 2026.
+
+| Business question | Definition |
+|---|---|
+| Decision | Which subscribers should be prioritised for retention intervention? |
+| Actor | Tata Play retention team |
+| Action | Contact high-risk subscribers and provide appropriate retention support or offers. |
+| Target column | `churned` |
+| Target type | Binary classification (1 = churned, 0 = not churned) |
+| False-negative cost | ₹1,200 |
+| False-positive cost | ₹300 |
+
+A false negative occurs when an actual churner is incorrectly classified as a non-churner, potentially resulting in a missed retention opportunity. A false positive occurs when a non-churner is incorrectly classified as a churner, potentially resulting in an unnecessary retention intervention.
+
+The assumed business cost was calculated as:
+
+**Total cost = (False Negatives × ₹1,200) + (False Positives × ₹300)**
+
+These cost values are scenario assumptions used to compare model decisions. They are not verified actual Tata Play financial costs.
 
 ## 2. Target Variable and Class Distribution
 
-The target variable was `churned`.
+The target variable was `churned`, representing whether a subscriber churned.
 
 | Class | Subscribers |
 |---|---:|
@@ -159,45 +178,54 @@ The target variable was `churned`.
 
 The churn rate was 21.42%.
 
+Since the dataset contains more non-churned subscribers than churned subscribers, accuracy alone is insufficient to evaluate the model. Precision, recall, F1-score and business cost were also considered.
+
 ## 3. Feature Engineering
 
-A six-month recharge window ending on 31 March 2026 was used to generate additional behavioural features.
+A six-month recharge observation window ending on 31 March 2026 was used to generate additional behavioural features from subscriber and recharge information.
 
 The engineered features included:
 
-- `n_success_6m`: Successful recharges during the previous six months.
-- `n_failed_6m`: Failed recharges during the previous six months.
-- `recency_days`: Days since the last successful recharge.
+- `n_success_6m`: Number of successful recharges during the previous six months.
+- `n_failed_6m`: Number of failed recharges during the previous six months.
+- `recency_days`: Number of days since the subscriber's last successful recharge.
 
 The model used 12 numerical features and four categorical features.
 
-**Numerical features:**
+### Numerical features
 
-- Tenure months
-- Age
-- Add-on count
-- Monthly recharge amount
-- Hours watched per week
-- HD hours per week
-- Sports hours per week
-- Channels watched
-- Support calls in the previous 90 days
-- Successful recharges in six months
-- Failed recharges in six months
-- Recharge recency
+1. `tenure_months`
+2. `age`
+3. `add_on_count`
+4. `monthly_recharge_inr`
+5. `hours_watched_per_week`
+6. `hd_hours_per_week`
+7. `sports_hours_per_week`
+8. `channels_watched`
+9. `support_calls_90d`
+10. `n_success_6m`
+11. `n_failed_6m`
+12. `recency_days`
 
-**Categorical features:**
+### Categorical features
 
-- City
-- Plan ID
-- Payment mode
-- Auto-renew
+1. `city`
+2. `plan_id`
+3. `payment_mode`
+4. `auto_renew`
 
-The columns `closure_request_logged` and `next_cycle_recharge_inr` were excluded from the final model to avoid target leakage.
+### Target Leakage Prevention
+
+Two columns were excluded from the final prediction features:
+
+- `next_cycle_recharge_inr`: This value relates to the next recharge cycle and is not available at the intended prediction time.
+- `closure_request_logged`: This field is recorded as part of the subscriber's leaving or closure process and can reveal information about the churn outcome.
+
+Including these fields would allow the model to use information that would not be available when making an actual retention prediction.
 
 ## 4. Data Splitting and Preprocessing
 
-The dataset was divided using stratified sampling.
+The dataset was divided using stratified sampling to maintain the churn-class distribution across the three subsets.
 
 | Dataset | Records |
 |---|---:|
@@ -206,37 +234,188 @@ The dataset was divided using stratified sampling.
 | Testing | 480 |
 | **Total** | **2,400** |
 
-The preprocessing pipeline used:
+The split was performed using a fixed random state of 42.
+
+### Preprocessing pipeline
+
+The preprocessing pipeline included:
 
 - Median imputation for numerical missing values.
 - Standard scaling for numerical features.
 - Most-frequent imputation for categorical missing values.
-- One-hot encoding for categorical features.
+- One-hot encoding for categorical features using `handle_unknown="ignore"`.
 
 The preprocessing pipeline produced 31 model input features.
 
-## 5. Model Development and Evaluation
+The imputer, scaler and encoder were fitted using training data only. The fitted transformations were then applied to validation and test data without refitting.
 
-The following approaches were evaluated:
+## 5. Target Leakage Experiment
 
-- Baseline classifier.
+A controlled experiment was performed to understand how target leakage affects churn prediction performance.
+
+Two experiments were conducted using the same data split, Random Forest algorithm and evaluation metrics.
+
+| Experiment | Accuracy | Churn F1-score |
+|---|---:|---:|
+| With leakage features | 0.983 | 0.961 |
+| Without leakage features | 0.823 | 0.514 |
+
+The model with leakage achieved substantially higher scores because it had access to information unavailable at the intended prediction time.
+
+The `next_cycle_recharge_inr` field contains future-cycle information, while `closure_request_logged` is associated with the subscriber's leaving process. Consequently, the leakage model would not provide a valid estimate of performance in a real prediction scenario.
+
+Both columns were therefore excluded from the final modelling pipeline.
+
+## 6. Model Development and Comparison
+
+Four initial classification approaches were evaluated:
+
+- Majority Baseline classifier.
 - Logistic Regression.
 - Decision Tree.
 - Random Forest.
-- Hyperparameter tuning using GridSearchCV.
 
-The baseline classifier achieved 78.5% accuracy but an F1-score of zero, demonstrating the limitations of relying on accuracy alone with an imbalanced target.
+The models were compared using training and validation performance.
 
-The validation results for Logistic Regression were:
+| Model | Training accuracy | Training F1 | Validation accuracy | Validation precision | Validation recall | Validation F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Majority Baseline | 0.786 | 0.000 | 0.785 | 0.000 | 0.000 | 0.000 |
+| Logistic Regression | 0.833 | 0.531 | 0.833 | 0.646 | 0.495 | 0.560 |
+| Decision Tree | 1.000 | 1.000 | 0.750 | 0.429 | 0.495 | 0.459 |
+| Random Forest | 1.000 | 1.000 | 0.823 | 0.625 | 0.437 | 0.514 |
+
+The Majority Baseline achieved 78.5% accuracy but an F1-score of zero because it did not identify churned subscribers. Logistic Regression achieved the highest validation F1-score among the initial models.
+
+The Decision Tree and Random Forest achieved perfect training accuracy and training F1, while their validation performance was lower. This indicated potential overfitting.
+
+## 7. Decision Tree Depth Analysis
+
+A depth-sweep experiment was performed to examine the relationship between Decision Tree complexity and validation performance.
+
+The maximum depth was varied from 1 to 10.
+
+| Maximum depth | Training accuracy | Validation accuracy | Validation F1 |
+|---:|---:|---:|---:|
+| 1 | 0.815 | 0.777 | 0.434 |
+| 2 | 0.832 | 0.810 | 0.413 |
+| 3 | 0.839 | 0.806 | 0.408 |
+| 4 | 0.844 | 0.800 | 0.422 |
+| 5 | 0.862 | 0.796 | 0.529 |
+| 6 | 0.883 | 0.798 | 0.545 |
+| 7 | 0.908 | 0.777 | 0.488 |
+| 8 | 0.924 | 0.752 | 0.489 |
+| 9 | 0.944 | 0.758 | 0.468 |
+| 10 | 0.957 | 0.746 | 0.440 |
+
+Depth 6 achieved the highest validation F1-score of 0.545 among the tested depths.
+
+As depth increased beyond 6, training accuracy continued to increase while validation performance generally declined. This indicates that deeper trees were increasingly fitting the training data without achieving better generalisation.
+
+## 8. Hyperparameter Tuning
+
+GridSearchCV with five-fold Stratified Cross-Validation was used to tune Logistic Regression and Random Forest.
+
+The F1-score was selected as the cross-validation scoring metric because identifying churned subscribers was important in this imbalanced classification problem.
+
+### 8.1 Logistic Regression
+
+The following parameter grid was evaluated:
+
+- `C`: 0.01, 0.1, 1, 10, 100.
+
+This produced five parameter combinations and 25 cross-validation fits.
 
 | Metric | Result |
 |---|---:|
-| Accuracy | 0.833 |
-| Precision | 0.646 |
-| Recall | 0.495 |
-| F1-score | 0.560 |
+| Best C | 100 |
+| Mean CV F1 | 0.507 |
+| CV F1 standard deviation | 0.035 |
 
-The final Random Forest model was evaluated on the test dataset.
+### 8.2 Random Forest
+
+The following parameter grid was evaluated:
+
+- `n_estimators`: 50, 100, 150.
+- `max_depth`: 3, 4, 5, 6, 8.
+- `max_features`: 3, 4, 5.
+
+The grid contained:
+
+3 × 5 × 3 = **45 parameter combinations**
+
+With five-fold cross-validation:
+
+45 × 5 = **225 fits**
+
+| Metric | Result |
+|---|---:|
+| Best number of estimators | 100 |
+| Best maximum depth | 8 |
+| Best maximum features | 5 |
+| Mean CV F1 | 0.439 |
+| CV F1 standard deviation | 0.061 |
+
+### 8.3 Tuned Model Validation Results
+
+| Model | Validation accuracy | Validation precision | Validation recall | Validation F1 |
+|---|---:|---:|---:|---:|
+| Logistic Regression | 0.829 | 0.633 | 0.485 | 0.549 |
+| Random Forest | 0.844 | 0.733 | 0.427 | 0.540 |
+
+Logistic Regression achieved a slightly higher validation F1-score, while Random Forest achieved higher precision and validation accuracy.
+
+## 9. Threshold Selection and Business Cost Analysis
+
+The probability threshold was evaluated using validation data to determine how different classification decisions affected the assumed business cost.
+
+The cost calculation was:
+
+**Total cost = (FN × ₹1,200) + (FP × ₹300)**
+
+The selected validation thresholds were:
+
+| Model | Threshold | TN | FP | FN | TP | Validation cost |
+|---|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | 0.20 | 265 | 112 | 19 | 84 | ₹56,400 |
+| Random Forest | 0.30 | 308 | 69 | 27 | 76 | ₹53,100 |
+
+### Business benchmark comparison
+
+Two simple strategies were also evaluated.
+
+| Strategy | Validation cost |
+|---|---:|
+| No retention offers | ₹123,600 |
+| Offer every subscriber | ₹113,100 |
+| Logistic Regression at threshold 0.20 | ₹56,400 |
+| Random Forest at threshold 0.30 | ₹53,100 |
+
+Random Forest at a threshold of 0.30 produced the lowest validation cost among the evaluated approaches.
+
+### Model Selection Justification
+
+Although tuned Logistic Regression achieved a slightly higher validation F1-score of 0.549 compared with 0.540 for Random Forest, Random Forest produced a lower estimated validation business cost. At a threshold of 0.30, Random Forest achieved a validation cost of ₹53,100, compared with ₹56,400 for Logistic Regression at its selected threshold of 0.20. Random Forest also achieved higher validation precision, while Logistic Regression achieved higher validation recall. Considering the cost-based objective and the validation results, Random Forest was selected as the final model. The selected threshold was fixed before evaluating the held-out test dataset.
+
+## 10. Final Random Forest Test Evaluation
+
+The tuned Random Forest model was selected for final evaluation using the held-out test dataset.
+
+The selected model parameters were:
+
+- `n_estimators = 100`
+- `max_depth = 8`
+- `max_features = 5`
+
+The probability threshold was fixed at 0.30 based on the validation experiment.
+
+### Test confusion matrix
+
+| Actual / Predicted | Predicted non-churn | Predicted churn |
+|---|---:|---:|
+| Actual non-churn | 310 | 67 |
+| Actual churn | 29 | 74 |
+
+### Final test metrics
 
 | Metric | Test result |
 |---|---:|
@@ -249,39 +428,106 @@ The final Random Forest model was evaluated on the test dataset.
 | Recall | 0.718 |
 | F1-score | 0.607 |
 
-The selected probability threshold was 0.30. The test-set cost was ₹54,900.
+The final test business cost was:
 
-## 6. Feature Importance
+(29 × ₹1,200) + (67 × ₹300)
 
-The most influential features in the model included:
+= ₹34,800 + ₹20,100
+
+= **₹54,900**
+
+### Test business benchmarks
+
+| Strategy | Test cost |
+|---|---:|
+| No retention offers | ₹123,600 |
+| Offer every subscriber | ₹113,100 |
+| Final Random Forest model | ₹54,900 |
+
+The final model produced a lower estimated cost than either benchmark under the assumed cost structure.
+
+## 11. Feature Importance
+
+Feature importance was extracted from the fitted Random Forest model to identify the features contributing most to its predictions.
 
 | Feature | Importance |
 |---|---:|
-| Support calls | 0.196 |
-| Recharge recency | 0.091 |
-| Tenure | 0.082 |
-| Successful recharges in six months | 0.079 |
-| HD viewing hours | 0.067 |
+| Support calls | 0.196122 |
+| Recharge recency | 0.090646 |
+| Tenure | 0.081846 |
+| Successful recharges in six months | 0.078591 |
+| HD viewing hours | 0.066802 |
+| Hours watched per week | 0.066477 |
+| Sports hours per week | 0.060509 |
+| Age | 0.048598 |
+| Failed recharges in six months | 0.045714 |
+| Auto-renew No | 0.042079 |
 
-Support calls had the highest feature importance among the reported features.
+Support calls in the previous 90 days had the highest feature importance, followed by recharge recency and subscriber tenure.
 
-## 7. Model Saving and Validation
+Feature importance represents the model's use of features when making predictions. It does not establish that a feature causes churn.
 
-The trained churn prediction model was saved as:
+## 12. Logistic Regression Coefficient Interpretation
+
+The coefficients from the tuned Logistic Regression model were examined to understand the direction of association between input features and predicted churn.
+
+| Feature | Coefficient | Odds ratio |
+|---|---:|---:|
+| Auto-renew Yes | -1.3237 | 0.2661 |
+| Support calls in 90 days | +1.0747 | 2.9291 |
+| City Kolkata | -0.5677 | 0.5668 |
+| Payment mode NetBanking | -0.5278 | 0.5899 |
+| Tenure months | -0.5112 | 0.5998 |
+| Payment mode UPI | -0.3500 | 0.7047 |
+| Auto-renew No | +0.2890 | 1.3351 |
+| Recharge recency | +0.2727 | 1.3135 |
+| Failed recharges in six months | +0.2111 | 1.2350 |
+
+Positive coefficients are associated with higher predicted churn odds, while negative coefficients are associated with lower predicted churn odds, holding the other model inputs constant.
+
+The numerical features were standardised, so their coefficients correspond to a one-standard-deviation increase. Categorical features were one-hot encoded without dropping a reference category. Therefore, their individual coefficients should not be interpreted as simple comparisons against a single reference category.
+
+The coefficients and odds ratios describe model associations, not causal relationships.
+
+## 13. Test-Set Isolation and Model Validation
+
+The dataset was split into training, validation and test subsets using stratified sampling and a fixed random state of 42.
+
+The following safeguards were used:
+
+- The imputer was fitted using training rows only.
+- The scaler was fitted using training rows only.
+- The categorical encoder was fitted using training rows only.
+- Hyperparameter tuning was performed using training data and cross-validation.
+- Validation data was used for model comparison and threshold selection.
+- The selected threshold of 0.30 was fixed before final test evaluation.
+- Test rows were not used to fit preprocessing transformations, tune hyperparameters or search for the probability threshold.
+
+This separation helped maintain an independent final test evaluation.
+
+The saved model was reloaded and its test predictions were compared with the original predictions. The probability comparison returned `True`, confirming that the saved model reproduced the original predictions.
+
+## 14. Model Saving and Output Files
+
+The trained Random Forest model was saved as:
 
 `outputs/churn_model.joblib`
 
-The test predictions were saved in:
+The test predictions were saved as:
 
 `outputs/test_scores.csv`
 
-The saved model was reloaded and tested. Its predicted probabilities matched the original predictions.
+The test score file contained 480 records.
 
-## 8. Conclusion
+The saved model was successfully reloaded and its predicted probabilities matched the original predictions.
 
-The final Random Forest model achieved an F1-score of 0.607 and recall of 0.718 on the test dataset. The results demonstrate the potential of machine learning to identify subscribers with a higher likelihood of churn and support targeted retention activities.
+## 15. Conclusion
 
----
+Part B developed and evaluated machine learning models to identify subscribers at risk of churn. The leakage experiment demonstrated why prediction-time information must be separated from future or post-churn information. Model comparison, tree-depth analysis and hyperparameter tuning were used to assess predictive performance and overfitting.
+
+Random Forest was selected based on its lower validation business cost under the assumed false-negative and false-positive costs. At a fixed probability threshold of 0.30, the final model achieved a test recall of 0.718, an F1-score of 0.607 and an estimated test cost of ₹54,900.
+
+The results demonstrate how churn prediction can support retention prioritisation, while further validation with real operational data and verified business costs would be required before production deployment.
 
 # Part C – Customer Segmentation and Revenue Prediction
 
